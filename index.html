@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>HAND SLICE 3D</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&display=swap');
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070b16;color:#fff;font-family:Vazirmatn,system-ui}
+#scene{position:fixed;inset:0;display:block}
+.hud{position:fixed;inset:0;pointer-events:none;padding:16px;display:flex;flex-direction:column;justify-content:space-between}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.brand{font-weight:900;font-size:clamp(18px,4vw,27px);letter-spacing:1px;text-shadow:0 0 22px #38d9ff}
+.brand small{display:block;font-size:10px;letter-spacing:3px;color:#91a6c8}
+.pill{background:#111c32cc;border:1px solid #4bdcff55;border-radius:30px;padding:8px 13px;font-size:12px;backdrop-filter:blur(12px)}
+.stats{display:flex;gap:8px;flex-wrap:wrap}.stat{background:#101a2ccc;border:1px solid #ffffff20;border-radius:14px;padding:8px 12px;min-width:76px;text-align:center}.stat b{display:block;font-size:19px;color:#5ee7ff}.stat span{font-size:10px;color:#a8b8d5}
+.bottom{display:flex;align-items:end;justify-content:center;padding-bottom:5px}
+#hint{background:#101a2de8;border:1px solid #4bdcff55;border-radius:18px;padding:11px 16px;text-align:center;max-width:560px;font-size:12px;line-height:1.9;box-shadow:0 8px 35px #0008}
+#camWrap{position:fixed;right:14px;bottom:14px;width:clamp(112px,27vw,178px);aspect-ratio:4/3;border-radius:17px;overflow:hidden;border:2px solid #45dfff;box-shadow:0 0 25px #16cfff55;background:#101a2d;z-index:5}
+#cam{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camLabel{position:absolute;top:5px;right:7px;background:#07101dcc;border-radius:20px;padding:3px 7px;font-size:9px}
+#handDot{position:absolute;width:13px;height:13px;border-radius:50%;background:#7dffdd;box-shadow:0 0 16px #36ffcc;transform:translate(-50%,-50%);display:none;z-index:6}
+button{pointer-events:auto;border:1px solid #56ddff88;background:linear-gradient(135deg,#123b58,#14233e);color:white;border-radius:14px;padding:10px 15px;font:600 12px Vazirmatn;cursor:pointer}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#142b49ee,#050914f5);z-index:10;padding:22px}
+.panel{width:min(440px,100%);padding:26px;border:1px solid #58ddff66;border-radius:25px;background:#0d1729ed;box-shadow:0 0 70px #16bce533;text-align:center}
+.panel h1{font-size:30px;margin:0;color:#7ceaff;text-shadow:0 0 22px #21cfff}.panel p{font-size:13px;line-height:2;color:#b9c9e2}
+.panel button{width:100%;padding:14px;font-size:15px;margin-top:8px;background:linear-gradient(90deg,#087eaa,#554de1)}
+#toast{position:fixed;top:23%;left:50%;transform:translateX(-50%);background:#071526eF;border:1px solid #59e4ff;border-radius:30px;padding:9px 18px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:7}
+@media(max-width:500px){.hud{padding:12px}.stats{gap:5px}.stat{min-width:60px;padding:6px 8px}.stat b{font-size:16px}#hint{margin-left:120px;font-size:10px;padding:8px}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas><div id="handDot"></div>
+<div class="hud">
+ <div class="top">
+  <div class="brand">HAND SLICE <small>3D REAL HAND CONTROL</small></div>
+  <div class="stats">
+   <div class="stat"><b id="score">0</b><span>امتیاز</span></div>
+   <div class="stat"><b id="cuts">0</b><span>برش</span></div>
+   <div class="stat"><b id="combo">×1</b><span>کمبو</span></div>
+  </div>
+ </div>
+ <div class="bottom"><div id="hint">کف دستت را صاف نگه دار؛ انگشت‌ها باز و کشیده باشند، سپس دستت را از روی مکعب بکش.</div></div>
+</div>
+<div id="camWrap"><video id="cam" autoplay playsinline muted></video><div id="camLabel">دوربین زنده</div></div>
+<div id="toast"></div>
+<div id="start"><div class="panel">
+ <h1>HAND SLICE 3D</h1>
+ <p>با دست خودت مکعب سه‌بعدی روی میز را ببر!<br>دوربین را فعال کن و دستت را مثل یک تیغه صاف، با چهار انگشت کشیده جلوی دوربین حرکت بده.</p>
+ <p style="font-size:11px;color:#7f9abf">برای اجرا باید اینترنت و اجازهٔ دوربین داشته باشی. روی گوشی، فایل را در مرورگری باز کن که دسترسی دوربین را پشتیبانی کند؛ در بعضی مرورگرها HTTPS لازم است.</p>
+ <button id="begin">فعال‌کردن دوربین و شروع بازی</button>
+ <p id="error" style="color:#ff9b9b;font-size:11px"></p>
+</div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {FilesetResolver,HandLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm';
+const canvas=document.querySelector('#scene'), video=document.querySelector('#cam'), dot=document.querySelector('#handDot');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x080e1d);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(0,5.2,9.5);camera.lookAt(0,1.1,0);
+scene.add(new THREE.HemisphereLight(0x9bdcff,0x182038,2));
+const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(-4,8,5);key.castShadow=true;scene.add(key);
+const rim=new THREE.PointLight(0x16cfff,35,12);rim.position.set(3,4,-2);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x101a2c,roughness:.72}));floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+const table=new THREE.Mesh(new RoundedBoxGeometry(5.8,.34,3.8,5,.16),new THREE.MeshStandardMaterial({color:0x202d43,roughness:.3,metalness:.45}));table.position.y=.38;table.castShadow=true;table.receiveShadow=true;scene.add(table);
+const edge=new THREE.Mesh(new RoundedBoxGeometry(5.9,.09,3.9,5,.12),new THREE.MeshStandardMaterial({color:0x21c9f5,emissive:0x087ca0,emissiveIntensity:1.2,metalness:.6}));edge.position.y=.22;scene.add(edge);
+for(let x of [-2.25,2.25])for(let z of [-1.35,1.35]){let leg=new THREE.Mesh(new THREE.CylinderGeometry(.12,.17,1.8,12),new THREE.MeshStandardMaterial({color:0x17243a,metalness:.6,roughness:.3}));leg.position.set(x,-.78,z);scene.add(leg)}
+const cubeMat=new THREE.MeshStandardMaterial({color:0x21b8f2,metalness:.28,roughness:.22,emissive:0x063e77,emissiveIntensity:.35});
+let cube, halves=[],sliceLine=null;let score=0,cutCount=0,combo=1,lastCut=0,handLandmarker=null,lastVideoTime=-1,prevHand=null,swipeTrail=[],active=false;
+function makeCube(){if(cube)scene.remove(cube);cube=new THREE.Mesh(new RoundedBoxGeometry(1.65,1.65,1.65,8,.15),cubeMat.clone());cube.position.set(0,1.48,0);cube.castShadow=true;cube.receiveShadow=true;scene.add(cube)}
+makeCube();
+const grid=new THREE.GridHelper(40,40,0x1b6380,0x17253b);grid.position.y=-.105;scene.add(grid);
+function toast(t){let el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1300)}
+function updateStats(){document.querySelector('#score').textContent=score;document.querySelector('#cuts').textContent=cutCount;document.querySelector('#combo').textContent='×'+combo}
+function roundedPiece(size,pos,rot,color){let m=new THREE.Mesh(new RoundedBoxGeometry(size.x,size.y,size.z,5,.09),new THREE.MeshStandardMaterial({color,metalness:.25,roughness:.25,emissive:color,emissiveIntensity:.12}));m.position.copy(pos);m.rotation.copy(rot);m.castShadow=true;scene.add(m);halves.push({mesh:m,vel:new THREE.Vector3((Math.random()-.5)*.8,.5,(Math.random()-.5)*.8),spin:new THREE.Vector3((Math.random()-.5)*2,(Math.random()-.5)*2,(Math.random()-.5)*2),life:2.5});}
+function doSlice(a,b){if(!cube)return;let now=performance.now();if(now-lastCut<550)return;lastCut=now;let dir=new THREE.Vector3(b.x-a.x,b.y-a.y,0).normalize();if(dir.length()<.1)return;
+ let normal=new THREE.Vector3(-dir.y,dir.x,0).normalize();let p=cube.position.clone();let rot=new THREE.Euler(0,0,Math.atan2(normal.y,normal.x));
+ scene.remove(cube);cube=null;
+ // Two rounded chunks separate along the detected swipe's perpendicular direction.
+ let axis=normal.clone();let base=new THREE.Euler(0,0,rot.z);
+ let s1=new THREE.Vector3(.82,1.65,1.65),s2=new THREE.Vector3(.82,1.65,1.65);
+ let angle=Math.atan2(dir.y,dir.x);let r=new THREE.Euler(0,0,angle);
+ roundedPiece(s1,p.clone().add(axis.clone().multiplyScalar(-.43)),r,0x27c8ff);
+ roundedPiece(s2,p.clone().add(axis.clone().multiplyScalar(.43)),r,0x8a6cff);
+ let flash=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.035),new THREE.MeshBasicMaterial({color:0x9fffff,transparent:true,opacity:.95,side:THREE.DoubleSide}));flash.position.copy(p);flash.rotation.z=angle;scene.add(flash);setTimeout(()=>scene.remove(flash),180);
+ score+=10*combo;cutCount++;combo=now-lastCut<1600?Math.min(combo+1,8):1;updateStats();toast('برش عالی! +'+10*combo);
+ setTimeout(()=>{if(!cube&&active)makeCube()},420);
+}
+function screenToWorld(nx,ny){let v=new THREE.Vector3(nx*2-1,1-ny*2,.5).unproject(camera);let ray=new THREE.Ray(camera.position,v.sub(camera.position).normalize());let plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);let out=new THREE.Vector3();ray.ray.intersectPlane(plane,out);return {x:THREE.MathUtils.clamp(out.x,-1.2,1.2),y:THREE.MathUtils.clamp(out.y,1,2.5)}}
+function fingerExtended(lm,tip,pip){return Math.hypot(lm[tip].x-lm[0].x,lm[tip].y-lm[0].y)>Math.hypot(lm[pip].x-lm[0].x,lm[pip].y-lm[0].y)*1.08}
+function processHands(){if(!handLandmarker||video.readyState<2)return; if(video.currentTime===lastVideoTime)return;lastVideoTime=video.currentTime;
+ const res=handLandmarker.detectForVideo(video,performance.now());if(res.landmarks?.length){let lm=res.landmarks[0];let flat=[fingerExtended(lm,8,6),fingerExtended(lm,12,10),fingerExtended(lm,16,14),fingerExtended(lm,20,18)].filter(Boolean).length>=3;
+ let x=1-lm[9].x,y=lm[9].y;dot.style.display='block';dot.style.left=(x*100)+'%';dot.style.top=(y*100)+'%';
+ if(flat){document.querySelector('#hint').textContent='✦ دست صاف شناسایی شد! سریع از روی مکعب حرکت کن';let w=screenToWorld(x,y);if(prevHand){let dx=w.x-prevHand.x,dy=w.y-prevHand.y,dist=Math.hypot(dx,dy);if(dist>.42&&dist<3.2){doSlice(prevHand,w)}}prevHand=w;}else{prevHand=null;document.querySelector('#hint').textContent='انگشت‌ها را صاف و کشیده نگه دار؛ مثل تیغه دستت را حرکت بده.'}
+ }else{dot.style.display='none';prevHand=null;document.querySelector('#hint').textContent='دستت را روبه‌روی دوربین بگیر تا شناسایی شود.'}}
+async function start(){
+ const btn=document.querySelector('#begin'), err=document.querySelector('#error');
+ btn.disabled=true;err.textContent='در حال بررسی دسترسی دوربین...';
+ try{
+   if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+     throw new Error('SECURE_CONTEXT');
+   }
+   let stream;
+   try {
+     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'user'},width:{ideal:640},height:{ideal:480}}});
+   } catch(firstError) {
+     // Some Android browsers reject ideal camera constraints; retry with simpler constraints.
+     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:true});
+   }
+   video.srcObject=stream;
+   await new Promise((resolve,reject)=>{
+     if(video.readyState>=2){resolve();return;}
+     video.onloadedmetadata=()=>resolve();
+     video.onerror=()=>reject(new Error('VIDEO_START'));
+     setTimeout(()=>reject(new Error('VIDEO_TIMEOUT')),12000);
+   });
+   await video.play();
+   err.textContent='در حال بارگذاری تشخیص دست...';
+   const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+   try {
+     handLandmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1});
+   } catch(gpuError) {
+     handLandmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:1});
+   }
+   active=true;document.querySelector('#start').style.display='none';toast('بازی شروع شد!');
+ }catch(e){
+   let msg=e.message||String(e);
+   if(msg==='SECURE_CONTEXT') msg='این فایل را مستقیم از فایل‌منیجر باز نکن. دوربین فقط روی HTTPS یا localhost کار می‌کند. فایل را روی یک هاست HTTPS اجرا کن.';
+   else if(e.name==='NotAllowedError'||e.name==='PermissionDeniedError') msg='مجوز دوربین رد شده است. در تنظیمات سایت/مرورگر، Camera را روی Allow بگذار و دوباره امتحان کن.';
+   else if(e.name==='NotFoundError'||e.name==='DevicesNotFoundError') msg='دوربینی پیدا نشد. مطمئن شو دوربین گوشی در دسترس است.';
+   else if(e.name==='NotReadableError'||e.name==='TrackStartError') msg='دوربین توسط برنامه دیگری استفاده می‌شود. برنامه دوربین و تماس تصویری را ببند و دوباره امتحان کن.';
+   else if(msg==='VIDEO_TIMEOUT'||msg==='VIDEO_START') msg='تصویر دوربین شروع نشد. مرورگر را ببند و دوباره باز کن و مجوز دوربین را بررسی کن.';
+   else msg='راه‌اندازی انجام نشد: '+msg+' . اتصال اینترنت و مجوز دوربین را بررسی کن.';
+   err.textContent=msg;btn.disabled=false;
+ }
+}
+document.querySelector('#begin').addEventListener('click',start);
+function animate(){requestAnimationFrame(animate);processHands();if(cube){cube.rotation.y+=.003;cube.position.y=1.48+Math.sin(performance.now()*.0015)*.035}
+ for(let i=halves.length-1;i>=0;i--){let h=halves[i];h.life-=.016;h.mesh.position.addScaledVector(h.vel,.016);h.vel.y-=.012;h.mesh.rotation.x+=h.spin.x*.008;h.mesh.rotation.y+=h.spin.y*.008;h.mesh.rotation.z+=h.spin.z*.008;h.mesh.material.opacity=Math.max(0,h.life/2.5);h.mesh.material.transparent=true;if(h.life<=0){scene.remove(h.mesh);h.mesh.geometry.dispose();h.mesh.material.dispose();halves.splice(i,1)}}
+ renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
